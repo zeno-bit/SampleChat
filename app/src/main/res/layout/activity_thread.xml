@@ -31,6 +31,7 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/title_text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="댓글"
@@ -46,16 +47,6 @@
                 android:textColor="#444444"
                 android:textSize="12sp" />
         </LinearLayout>
-
-        <!-- 설정 버튼 -->
-        <ImageView
-            android:id="@+id/settings_button"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:contentDescription="설정"
-            android:padding="8dp"
-            android:src="@drawable/ic_settings"
-            app:tint="#000000" />
     </LinearLayout>
 
     <!-- 스크롤 가능한 콘텐츠 영역 -->
@@ -205,14 +196,78 @@
         android:background="#FFFFFF"
         android:orientation="vertical">
 
-        <!-- 채팅방에 함께 보내기 체크박스 -->
+        <!-- B안: 답장 미리보기 (채팅방과 동일) -->
         <LinearLayout
+            android:id="@+id/reply_preview_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/header_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp"
+            android:visibility="gone">
+
+            <!-- 답장 아이콘 (원형 배경) -->
+            <FrameLayout
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_reply_icon_circle">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="답장"
+                    android:src="@drawable/ic_reply" />
+            </FrameLayout>
+
+            <!-- 답장 정보 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/reply_preview_sender"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/reply_preview_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- 닫기 버튼 -->
+            <ImageView
+                android:id="@+id/reply_preview_close"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:contentDescription="취소"
+                android:padding="4dp"
+                android:src="@drawable/ic_close" />
+        </LinearLayout>
+
+        <!-- B안: 채팅방에도 보내기 체크박스 (상시 노출) -->
+        <LinearLayout
+            android:id="@+id/send_to_chat_container"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:layout_marginTop="10dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:visibility="gone">
 
             <CheckBox
                 android:id="@+id/send_to_chat_checkbox"
@@ -225,7 +280,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="채팅방에 함께 보내기"
+                android:text="채팅방에도 보내기"
                 android:textColor="#333333"
                 android:textSize="14sp" />
         </LinearLayout>

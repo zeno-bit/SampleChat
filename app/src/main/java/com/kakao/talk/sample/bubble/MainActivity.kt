@@ -10,6 +10,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -53,6 +54,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var replyPreviewSender: TextView
     private lateinit var replyPreviewText: TextView
     private lateinit var replyPreviewClose: ImageView
+    private lateinit var menuButton: ImageView
 
     private val messages = mutableListOf<ChatMessage>()
     private var messageIdCounter = 0L
@@ -61,8 +63,33 @@ class MainActivity : AppCompatActivity() {
     // 답장 모드 상태
     private var replyTargetMessage: ChatMessage? = null
 
-    // 스레드 댓글 저장소 (메시지 ID -> 댓글 목록)
+    // 스레드 댓글 저장소 (루트 메시지 ID -> 댓글 목록)
     private val threadRepliesMap = mutableMapOf<Long, ArrayList<ThreadReply>>()
+
+    /**
+     * 메시지의 스레드 루트를 찾는다.
+     * 대댓글 체인을 따라가서 최초 원본 메시지를 반환.
+     */
+    private fun findThreadRootMessage(message: ChatMessage): ChatMessage {
+        var current = message
+        while (current.replyTo != null) {
+            val parent = messages.find { it.id == current.replyTo!!.messageId }
+            if (parent != null) {
+                current = parent
+            } else {
+                break
+            }
+        }
+        return current
+    }
+
+    /**
+     * 메시지 ID로 스레드 루트를 찾는다.
+     */
+    private fun findThreadRootMessageById(messageId: Long): ChatMessage? {
+        val message = messages.find { it.id == messageId } ?: return null
+        return findThreadRootMessage(message)
+    }
 
     // 스레드 뷰 결과 처리
     @Suppress("UNCHECKED_CAST")
@@ -125,6 +152,10 @@ class MainActivity : AppCompatActivity() {
         replyPreviewSender = findViewById(R.id.reply_preview_sender)
         replyPreviewText = findViewById(R.id.reply_preview_text)
         replyPreviewClose = findViewById(R.id.reply_preview_close)
+
+        // 메뉴 버튼
+        menuButton = findViewById(R.id.menu_button)
+        menuButton.setOnClickListener { showReplyModeMenu() }
 
         binding.root.setOnApplyWindowInsetsListener { v, insets ->
             val safeInsets = insets.getInsets(
@@ -197,17 +228,21 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * 댓글 스레드 뷰 열기
+     * 항상 루트 메시지의 스레드를 연다.
      */
     private fun openThreadView(message: ChatMessage) {
+        // 루트 메시지 찾기
+        val rootMessage = findThreadRootMessage(message)
+
         val intent = Intent(this, ThreadActivity::class.java).apply {
-            putExtra(ThreadActivity.EXTRA_MESSAGE_ID, message.id)
-            putExtra(ThreadActivity.EXTRA_MESSAGE_TEXT, message.text)
-            putExtra(ThreadActivity.EXTRA_SENDER_NAME, message.senderName)
-            putExtra(ThreadActivity.EXTRA_IS_MINE, message.isMine)
-            putExtra(ThreadActivity.EXTRA_TIMESTAMP, message.timestamp)
-            putExtra(ThreadActivity.EXTRA_REPLY_COUNT, message.replyCount)
+            putExtra(ThreadActivity.EXTRA_MESSAGE_ID, rootMessage.id)
+            putExtra(ThreadActivity.EXTRA_MESSAGE_TEXT, rootMessage.text)
+            putExtra(ThreadActivity.EXTRA_SENDER_NAME, rootMessage.senderName)
+            putExtra(ThreadActivity.EXTRA_IS_MINE, rootMessage.isMine)
+            putExtra(ThreadActivity.EXTRA_TIMESTAMP, rootMessage.timestamp)
+            putExtra(ThreadActivity.EXTRA_REPLY_COUNT, rootMessage.replyCount)
             // 기존 댓글 목록 전달
-            threadRepliesMap[message.id]?.let {
+            threadRepliesMap[rootMessage.id]?.let {
                 putExtra(ThreadActivity.EXTRA_REPLIES, it)
             }
         }
@@ -215,27 +250,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * 스레드 뷰에서 "채팅방에 함께 보내기"로 전송된 메시지 추가
-     * 주의: 댓글 수는 이미 threadLauncher에서 업데이트됨
+     * 스레드 뷰에서 "채팅방에도 보내기"로 전송된 메시지 추가
+     * 채팅방에는 인용 없이 일반 메시지로 추가됨
      */
     private fun addReplyFromThread(
         replyText: String,
-        originalMessageId: Long,
-        originalMessageText: String?,
-        originalSenderName: String?
+        rootMessageId: Long,
+        rootMessageText: String?,
+        rootSenderName: String?
     ) {
-        val replyInfo = ReplyInfo(
-            messageId = originalMessageId,
-            senderName = originalSenderName ?: "",
-            text = originalMessageText ?: ""
-        )
-
+        // 채팅방에는 인용 없이 일반 메시지로 추가
         val newMessage = ChatMessage(
             id = messageIdCounter++,
             text = replyText,
             isMine = true,
             timestamp = currentTime(),
-            replyTo = replyInfo
+            replyTo = null
         )
 
         messages.add(newMessage)
@@ -411,14 +441,17 @@ class MainActivity : AppCompatActivity() {
                 adapter.submitList(messages.toList())
                 recyclerView.scrollToPosition(adapter.itemCount - 1)
 
-                // 원본 메시지의 댓글 수 증가 및 스레드 댓글 추가
+                // 루트 메시지의 댓글 수 증가 및 스레드 댓글 추가
                 replyInfo?.let { info ->
-                    val originalMessage = messages.find { it.id == info.messageId }
-                    originalMessage?.let {
-                        it.replyCount++
-                        adapter.updateReplyCount(it.id, it.replyCount)
+                    val targetMessage = messages.find { it.id == info.messageId }
+                    targetMessage?.let { target ->
+                        // 루트 메시지 찾기
+                        val rootMessage = findThreadRootMessage(target)
 
-                        // 스레드 댓글 목록에도 추가
+                        rootMessage.replyCount++
+                        adapter.updateReplyCount(rootMessage.id, rootMessage.replyCount)
+
+                        // 스레드 댓글 목록에도 추가 (루트 메시지의 스레드에)
                         val threadReply = ThreadReply(
                             id = newMessage.id,
                             text = text,
@@ -426,7 +459,7 @@ class MainActivity : AppCompatActivity() {
                             timestamp = newMessage.timestamp,
                             isMine = true
                         )
-                        val replies = threadRepliesMap.getOrPut(info.messageId) { arrayListOf() }
+                        val replies = threadRepliesMap.getOrPut(rootMessage.id) { arrayListOf() }
                         replies.add(threadReply)
                     }
                 }
@@ -481,5 +514,39 @@ class MainActivity : AppCompatActivity() {
 
     private fun lerp(start: Int, end: Int, fraction: Float): Int {
         return start + ((end - start) * fraction).toInt()
+    }
+
+    /**
+     * 답장 모드 설정 메뉴 표시
+     */
+    private fun showReplyModeMenu() {
+        val popup = PopupMenu(this, menuButton)
+        popup.menuInflater.inflate(R.menu.menu_reply_mode, popup.menu)
+
+        // 현재 선택된 모드 표시
+        val currentMode = ReplyModeManager.getReplyMode(this)
+        val menuItemId = when (currentMode) {
+            ReplyModeManager.ReplyMode.PLAN_A -> R.id.menu_plan_a
+            ReplyModeManager.ReplyMode.PLAN_B -> R.id.menu_plan_b
+            ReplyModeManager.ReplyMode.LEGACY -> R.id.menu_legacy
+        }
+        popup.menu.findItem(menuItemId)?.let {
+            it.title = "${it.title} (선택됨)"
+        }
+
+        popup.setOnMenuItemClickListener { menuItem ->
+            val newMode = when (menuItem.itemId) {
+                R.id.menu_plan_a -> ReplyModeManager.ReplyMode.PLAN_A
+                R.id.menu_plan_b -> ReplyModeManager.ReplyMode.PLAN_B
+                R.id.menu_legacy -> ReplyModeManager.ReplyMode.LEGACY
+                else -> return@setOnMenuItemClickListener false
+            }
+
+            ReplyModeManager.setReplyMode(this, newMode)
+            Toast.makeText(this, "${newMode.displayName} 모드로 변경되었습니다", Toast.LENGTH_SHORT).show()
+            true
+        }
+
+        popup.show()
     }
 }

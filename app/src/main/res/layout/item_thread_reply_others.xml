@@ -33,7 +33,7 @@
         app:layout_constraintTop_toTopOf="parent"
         tools:text="카카오봇" />
 
-    <!-- 말풍선 컨테이너 -->
+    <!-- 말풍선 컨테이너 (채팅방과 동일) -->
     <LinearLayout
         android:id="@+id/bubble_container"
         android:layout_width="wrap_content"
@@ -41,7 +41,7 @@
         android:layout_marginStart="8dp"
         android:layout_marginTop="4dp"
         android:background="@drawable/bg_bubble_others"
-        android:maxWidth="220dp"
+        android:maxWidth="260dp"
         android:orientation="vertical"
         app:layout_constrainedWidth="true"
         app:layout_constraintStart_toEndOf="@id/profile"
@@ -55,6 +55,7 @@
             android:layout_marginLeft="4dp"
             android:layout_marginTop="4dp"
             android:layout_marginRight="4dp"
+            android:minWidth="140dp"
             android:background="@drawable/bg_reply_quote"
             android:orientation="vertical"
             android:paddingHorizontal="10dp"
