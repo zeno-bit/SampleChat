@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kakao_yellow">#FEE500</color>
+    <color name="kakao_brown">#3C1E1E</color>
+    <color name="bubble_mine">#FFEB33</color>
+    <color name="bubble_others">#FFFFFF</color>
+    <color name="chat_bg">#7B9AAD</color>
+    <color name="input_bar_bg">#FFFFFF</color>
+    <color name="edit_text_bg">#F0F0F0</color>
+    <color name="text_primary">#1E1E1E</color>
+    <color name="text_secondary">#888888</color>
+    <color name="send_button">#FEE500</color>
+    <color name="send_button_disabled">#CCCCCC</color>
+    <color name="reply_chip_bg">#5A7A8A</color>
+    <color name="header_bg">#FFFFFF</color>
+</resources>

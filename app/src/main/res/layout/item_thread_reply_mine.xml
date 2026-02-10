@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 스레드 댓글 - 내 메시지 -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="2dp">
+
+    <!-- 답장 아이콘 -->
+    <ImageView
+        android:id="@+id/reply_icon"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_marginEnd="4dp"
+        android:layout_marginBottom="4dp"
+        android:src="@drawable/ic_reply_small"
+        app:layout_constraintBottom_toBottomOf="@id/bubble_container"
+        app:layout_constraintEnd_toStartOf="@id/reply_time" />
+
+    <!-- 시간 -->
+    <TextView
+        android:id="@+id/reply_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="6dp"
+        android:layout_marginBottom="2dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp"
+        app:layout_constraintBottom_toBottomOf="@id/bubble_container"
+        app:layout_constraintEnd_toStartOf="@id/bubble_container"
+        tools:text="오후 6:59" />
+
+    <!-- 말풍선 컨테이너 -->
+    <LinearLayout
+        android:id="@+id/bubble_container"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_bubble_mine"
+        android:maxWidth="240dp"
+        android:orientation="vertical"
+        app:layout_constrainedWidth="true"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <!-- 인용 영역 (대댓글인 경우) -->
+        <LinearLayout
+            android:id="@+id/quote_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="4dp"
+            android:layout_marginTop="4dp"
+            android:layout_marginRight="4dp"
+            android:background="@drawable/bg_reply_quote_mine"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <TextView
+                android:id="@+id/quote_sender"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#5C4800"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                tools:text="카카오봇" />
+
+            <TextView
+                android:id="@+id/quote_text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:textColor="#5C4800"
+                android:textSize="12sp"
+                tools:text="원본 텍스트" />
+        </LinearLayout>
+
+        <!-- 본문 -->
+        <TextView
+            android:id="@+id/reply_bubble"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"
+            tools:text="Test2" />
+    </LinearLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

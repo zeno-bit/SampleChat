@@ -1,0 +1,260 @@
+package com.kakao.talk.sample.bubble
+
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.RecyclerView
+
+/**
+ * 답장 관련 클릭 리스너 인터페이스
+ */
+interface ReplyClickListener {
+    /** 인용 영역 클릭 시 원본 메시지로 이동 */
+    fun onReplyQuoteClick(originalMessageId: Long)
+    /** 댓글 더보기 칩 클릭 시 댓글 스레드 뷰 열기 */
+    fun onReplyCountChipClick(message: ChatMessage)
+    /** 원본 메시지 ID로 스레드 뷰 열기 */
+    fun onOpenThreadByMessageId(originalMessageId: Long)
+}
+
+/**
+ * ChatLogAdapter 단순화.
+ * 실제 코드에서는 ChatLogViewType enum으로 100+개 ViewType을 관리하고
+ * ViewHolderCreator 패턴으로 ViewHolder를 생성함.
+ *
+ * 여기서는 MINE/OTHERS 두 가지만 처리.
+ */
+class ChatAdapter(
+    private val replyClickListener: ReplyClickListener? = null
+) : RecyclerView.Adapter<ChatAdapter.MessageViewHolder>() {
+
+    private val messages = mutableListOf<ChatMessage>()
+    private val pendingBounceIds = mutableSetOf<Long>()
+
+    companion object {
+        private const val VIEW_TYPE_MINE = 0
+        private const val VIEW_TYPE_OTHERS = 1
+        private const val PAYLOAD_CLEAR_PENDING = "clear_pending"
+        private const val PAYLOAD_STATUS_UPDATE = "status_update"
+    }
+
+    override fun getItemViewType(position: Int): Int {
+        return if (messages[position].isMine) VIEW_TYPE_MINE else VIEW_TYPE_OTHERS
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MessageViewHolder {
+        val layoutRes = when (viewType) {
+            VIEW_TYPE_MINE -> R.layout.item_message_mine
+            else -> R.layout.item_message_others
+        }
+        val view = LayoutInflater.from(parent.context).inflate(layoutRes, parent, false)
+        return MessageViewHolder(view)
+    }
+
+    override fun onBindViewHolder(holder: MessageViewHolder, position: Int) {
+        val message = messages[position]
+        holder.bind(message, replyClickListener)
+
+        if (pendingBounceIds.remove(message.id)) {
+            holder.animateBounceIn()
+        }
+    }
+
+    override fun onBindViewHolder(holder: MessageViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty()) {
+            // payload가 있으면 해당 속성만 부분 갱신 (전체 rebind 스킵)
+            if (payloads.contains(PAYLOAD_CLEAR_PENDING)) {
+                holder.itemView.alpha = 1f
+            }
+            if (payloads.contains(PAYLOAD_STATUS_UPDATE)) {
+                holder.bindStatus(messages[position])
+            }
+            return
+        }
+        super.onBindViewHolder(holder, position, payloads)
+    }
+
+    override fun getItemCount() = messages.size
+
+    /** 특정 위치의 메시지를 반환 */
+    fun getMessage(position: Int): ChatMessage? {
+        return if (position in messages.indices) messages[position] else null
+    }
+
+    /** 특정 ID의 메시지 위치를 반환 */
+    fun getMessagePosition(messageId: Long): Int {
+        return messages.indexOfFirst { it.id == messageId }
+    }
+
+    /** 특정 메시지의 댓글 수 업데이트 */
+    fun updateReplyCount(messageId: Long, count: Int) {
+        val index = messages.indexOfFirst { it.id == messageId }
+        if (index >= 0) {
+            messages[index].replyCount = count
+            notifyItemChanged(index)
+        }
+    }
+
+    /**
+     * DiffUtil 기반 업데이트.
+     * 실제 ChatLogAdapter.submitList()에서 DiffResult.dispatchUpdatesTo(this) 사용과 동일.
+     */
+    fun submitList(newMessages: List<ChatMessage>) {
+        val oldIds = messages.map { it.id }.toSet()
+
+        val diffResult = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = messages.size
+            override fun getNewListSize() = newMessages.size
+            override fun areItemsTheSame(old: Int, new: Int) = messages[old].id == newMessages[new].id
+            override fun areContentsTheSame(old: Int, new: Int) = messages[old] == newMessages[new]
+        })
+
+        // 기존 데이터가 있을 때만 새로 추가된 상대방 메시지에 바운스 예약
+        // (초기 로드 시에는 바운스하지 않음)
+        if (oldIds.isNotEmpty()) {
+            for (msg in newMessages) {
+                if (!msg.isMine && msg.id !in oldIds) {
+                    pendingBounceIds.add(msg.id)
+                }
+            }
+        }
+
+        messages.clear()
+        messages.addAll(newMessages)
+        diffResult.dispatchUpdatesTo(this)
+    }
+
+    /** 특정 메시지의 전송 상태를 변경 (payload로 부분 갱신, 애니메이션 무관) */
+    fun updateMessageStatus(messageId: Long, status: MessageStatus) {
+        val index = messages.indexOfFirst { it.id == messageId }
+        if (index >= 0) {
+            messages[index].status = status
+            notifyItemChanged(index, PAYLOAD_STATUS_UPDATE)
+        }
+    }
+
+    /** 모든 pendingAnimation 플래그를 해제하고 visible로 전환 (payload로 부분 갱신) */
+    fun clearPendingAnimation() {
+        for (i in messages.indices) {
+            if (messages[i].pendingAnimation) {
+                messages[i] = messages[i].copy(pendingAnimation = false)
+                notifyItemChanged(i, PAYLOAD_CLEAR_PENDING)
+            }
+        }
+    }
+
+    class MessageViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val bubble: TextView = itemView.findViewById(R.id.bubble)
+        private val bubbleContainer: LinearLayout? = itemView.findViewById(R.id.bubble_container)
+        private val chatTime: TextView = itemView.findViewById(R.id.chat_time)
+        private val nickname: TextView? = itemView.findViewById(R.id.nickname)
+        private val profile: ImageView? = itemView.findViewById(R.id.profile)
+        private val replyQuoteContainer: LinearLayout? = itemView.findViewById(R.id.reply_quote_container)
+        private val replySender: TextView? = itemView.findViewById(R.id.reply_sender)
+        private val replyText: TextView? = itemView.findViewById(R.id.reply_text)
+        private val replyCountChip: TextView? = itemView.findViewById(R.id.reply_count_chip)
+
+        private companion object {
+            const val BOUNCE_OFFSET_DP = 30f
+            const val BOUNCE_DURATION_MS = 350L
+            const val BOUNCE_OVERSHOOT = 1.5f
+            const val MIN_REPLY_BUBBLE_WIDTH_DP = 140
+        }
+
+        fun bind(message: ChatMessage, replyClickListener: ReplyClickListener?) {
+            // 진행 중인 애니메이션을 먼저 취소하여 값 충돌 방지
+            itemView.animate().cancel()
+
+            bubble.text = message.text
+            bindStatus(message)
+            nickname?.text = message.senderName
+
+            // 답장 인용 영역 바인딩
+            bindReplyQuote(message, replyClickListener)
+
+            // 댓글 수 칩 바인딩
+            bindReplyCountChip(message, replyClickListener)
+
+            // 재활용된 ViewHolder의 애니메이션 잔여 상태 초기화
+            itemView.translationY = 0f
+            itemView.alpha = if (message.pendingAnimation) 0f else 1f
+        }
+
+        private fun bindReplyQuote(message: ChatMessage, replyClickListener: ReplyClickListener?) {
+            val replyInfo = message.replyTo
+            val density = itemView.resources.displayMetrics.density
+
+            if (replyInfo != null) {
+                replyQuoteContainer?.visibility = View.VISIBLE
+                replySender?.text = if (replyInfo.senderName.isEmpty()) "나" else replyInfo.senderName
+                replyText?.text = replyInfo.text
+
+                // 답장 말풍선 최소 크기 보장
+                bubbleContainer?.minimumWidth = (MIN_REPLY_BUBBLE_WIDTH_DP * density).toInt()
+
+                // 인용 영역 클릭 시 원본 메시지로 이동
+                replyQuoteContainer?.setOnClickListener {
+                    replyClickListener?.onReplyQuoteClick(replyInfo.messageId)
+                }
+            } else {
+                replyQuoteContainer?.visibility = View.GONE
+                replyQuoteContainer?.setOnClickListener(null)
+                // 일반 메시지는 최소 크기 제한 없음
+                bubbleContainer?.minimumWidth = 0
+            }
+        }
+
+        private fun bindReplyCountChip(message: ChatMessage, replyClickListener: ReplyClickListener?) {
+            when {
+                // 이 메시지에 댓글이 달린 경우
+                message.replyCount > 0 -> {
+                    replyCountChip?.visibility = View.VISIBLE
+                    replyCountChip?.text = "댓글 ${message.replyCount}개 더보기"
+                    replyCountChip?.setOnClickListener {
+                        replyClickListener?.onReplyCountChipClick(message)
+                    }
+                }
+                // 이 메시지가 다른 메시지에 대한 답장인 경우
+                message.replyTo != null -> {
+                    replyCountChip?.visibility = View.VISIBLE
+                    replyCountChip?.text = "댓글 보기"
+                    replyCountChip?.setOnClickListener {
+                        // 원본 메시지의 스레드 뷰 열기
+                        replyClickListener?.onOpenThreadByMessageId(message.replyTo.messageId)
+                    }
+                }
+                else -> {
+                    replyCountChip?.visibility = View.GONE
+                    replyCountChip?.setOnClickListener(null)
+                }
+            }
+        }
+
+        fun bindStatus(message: ChatMessage) {
+            chatTime.text = if (message.isMine && message.status == MessageStatus.SENDING) {
+                "전송 중"
+            } else {
+                message.timestamp
+            }
+        }
+
+        fun animateBounceIn() {
+            itemView.animate().cancel()
+
+            val offsetPx = BOUNCE_OFFSET_DP * itemView.resources.displayMetrics.density
+            itemView.translationY = offsetPx
+            itemView.alpha = 0f
+            itemView.animate()
+                .translationY(0f)
+                .alpha(1f)
+                .setDuration(BOUNCE_DURATION_MS)
+                .setInterpolator(OvershootInterpolator(BOUNCE_OVERSHOOT))
+                .start()
+        }
+    }
+}

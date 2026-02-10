@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BubbleSample" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/kakao_yellow</item>
+        <item name="colorPrimaryDark">@color/kakao_brown</item>
+        <item name="android:statusBarColor">@color/kakao_brown</item>
+    </style>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- # 해시태그 아이콘 -->
+    <path
+        android:fillColor="#888888"
+        android:pathData="M5.41,21L6.12,17H2.12l0.4,-2h4l0.72,-4h-4l0.4,-2h4l0.69,-3.79h2.02L9.64,9h4l0.69,-3.79h2.02L15.64,9h4l-0.4,2h-4l-0.72,4h4l-0.4,2h-4l-0.69,3.79h-2.02L12.12,17h-4l-0.69,3.79H5.41zM9.53,15h4l0.71,-4h-4l-0.71,4z" />
+</vector>
