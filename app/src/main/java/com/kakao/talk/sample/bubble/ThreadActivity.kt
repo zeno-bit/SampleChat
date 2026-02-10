@@ -41,6 +41,8 @@ class ThreadActivity : AppCompatActivity() {
         const val RESULT_ORIGINAL_SENDER_NAME = "original_sender_name"
         const val RESULT_UPDATED_REPLY_COUNT = "updated_reply_count"
         const val RESULT_REPLIES = "result_replies"
+        const val RESULT_QUOTE_TEXT = "result_quote_text"
+        const val RESULT_QUOTE_SENDER = "result_quote_sender"
     }
 
     private lateinit var recyclerView: RecyclerView
@@ -70,6 +72,8 @@ class ThreadActivity : AppCompatActivity() {
     private var originalMessageId: Long = 0
     private var currentReplyCount: Int = 0
     private var pendingChatMessage: String? = null  // 채팅방에 보낼 메시지 저장
+    private var pendingQuoteText: String? = null    // 채팅방에 보낼 인용 텍스트
+    private var pendingQuoteSender: String? = null  // 채팅방에 보낼 인용 발신자
 
     // B안: 답장 대상 댓글
     private var replyTargetReply: ThreadReply? = null
@@ -219,8 +223,15 @@ class ThreadActivity : AppCompatActivity() {
         replyEditText.text.clear()
 
         // B안에서 체크박스가 체크되어 있으면 채팅방에도 보내기
-        pendingChatMessage = if (mode == ReplyModeManager.ReplyMode.PLAN_B &&
-                                  sendToChatCheckbox.isChecked) text else null
+        if (mode == ReplyModeManager.ReplyMode.PLAN_B && sendToChatCheckbox.isChecked) {
+            pendingChatMessage = text
+            pendingQuoteText = quoteText
+            pendingQuoteSender = quoteSender
+        } else {
+            pendingChatMessage = null
+            pendingQuoteText = null
+            pendingQuoteSender = null
+        }
 
         // 답장 모드 종료
         exitReplyMode()
@@ -270,6 +281,9 @@ class ThreadActivity : AppCompatActivity() {
                 putExtra(RESULT_REPLY_TEXT, text)
                 putExtra(RESULT_ORIGINAL_MESSAGE_TEXT, intent.getStringExtra(EXTRA_MESSAGE_TEXT))
                 putExtra(RESULT_ORIGINAL_SENDER_NAME, intent.getStringExtra(EXTRA_SENDER_NAME))
+                // 답장 모드인 경우 인용 정보 전달
+                putExtra(RESULT_QUOTE_TEXT, pendingQuoteText)
+                putExtra(RESULT_QUOTE_SENDER, pendingQuoteSender)
             }
         }
         setResult(RESULT_OK, resultIntent)

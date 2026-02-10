@@ -103,6 +103,8 @@ class MainActivity : AppCompatActivity() {
                 val replyText = data.getStringExtra(ThreadActivity.RESULT_REPLY_TEXT)
                 val originalMessageText = data.getStringExtra(ThreadActivity.RESULT_ORIGINAL_MESSAGE_TEXT)
                 val originalSenderName = data.getStringExtra(ThreadActivity.RESULT_ORIGINAL_SENDER_NAME)
+                val quoteText = data.getStringExtra(ThreadActivity.RESULT_QUOTE_TEXT)
+                val quoteSender = data.getStringExtra(ThreadActivity.RESULT_QUOTE_SENDER)
                 val updatedReplies = data.getSerializableExtra(ThreadActivity.RESULT_REPLIES) as? ArrayList<ThreadReply>
 
                 // 스레드 댓글 목록 저장
@@ -121,7 +123,7 @@ class MainActivity : AppCompatActivity() {
 
                 // "채팅방에 함께 보내기"가 체크된 경우 메시지 추가
                 if (!replyText.isNullOrEmpty() && originalMessageId != 0L) {
-                    addReplyFromThread(replyText, originalMessageId, originalMessageText, originalSenderName)
+                    addReplyFromThread(replyText, originalMessageId, originalMessageText, originalSenderName, quoteText, quoteSender)
                 }
             }
         }
@@ -251,26 +253,58 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * 스레드 뷰에서 "채팅방에도 보내기"로 전송된 메시지 추가
-     * 채팅방에는 인용 없이 일반 메시지로 추가됨
+     * B안: 답장 모드인 경우 인용 정보를 포함하여 추가
      */
     private fun addReplyFromThread(
         replyText: String,
         rootMessageId: Long,
         rootMessageText: String?,
-        rootSenderName: String?
+        rootSenderName: String?,
+        quoteText: String?,
+        quoteSender: String?
     ) {
-        // 채팅방에는 인용 없이 일반 메시지로 추가
+        // 인용 정보가 있으면 답장 말풍선으로 표시
+        val replyInfo = if (quoteText != null && quoteSender != null) {
+            ReplyInfo(
+                messageId = rootMessageId,  // 스크롤 용도
+                senderName = quoteSender,
+                text = quoteText
+            )
+        } else {
+            null
+        }
+
         val newMessage = ChatMessage(
             id = messageIdCounter++,
             text = replyText,
             isMine = true,
             timestamp = currentTime(),
-            replyTo = null
+            replyTo = replyInfo
         )
 
         messages.add(newMessage)
         adapter.submitList(messages.toList())
         recyclerView.scrollToPosition(adapter.itemCount - 1)
+
+        // 루트 메시지의 댓글 수 증가 및 스레드 댓글 추가
+        val rootMessage = messages.find { it.id == rootMessageId }
+        rootMessage?.let { root ->
+            root.replyCount++
+            adapter.updateReplyCount(root.id, root.replyCount)
+
+            // 스레드 댓글 목록에도 추가
+            val threadReply = ThreadReply(
+                id = newMessage.id,
+                text = replyText,
+                senderName = "나",
+                timestamp = newMessage.timestamp,
+                isMine = true,
+                quoteText = quoteText,
+                quoteSender = quoteSender
+            )
+            val replies = threadRepliesMap.getOrPut(root.id) { arrayListOf() }
+            replies.add(threadReply)
+        }
     }
 
     /**
@@ -452,12 +486,16 @@ class MainActivity : AppCompatActivity() {
                         adapter.updateReplyCount(rootMessage.id, rootMessage.replyCount)
 
                         // 스레드 댓글 목록에도 추가 (루트 메시지의 스레드에)
+                        // B안: 답장 정보를 인용 정보로 포함
+                        val mode = ReplyModeManager.getReplyMode(this)
                         val threadReply = ThreadReply(
                             id = newMessage.id,
                             text = text,
                             senderName = "나",
                             timestamp = newMessage.timestamp,
-                            isMine = true
+                            isMine = true,
+                            quoteText = if (mode == ReplyModeManager.ReplyMode.PLAN_B) info.text else null,
+                            quoteSender = if (mode == ReplyModeManager.ReplyMode.PLAN_B) info.senderName else null
                         )
                         val replies = threadRepliesMap.getOrPut(rootMessage.id) { arrayListOf() }
                         replies.add(threadReply)
