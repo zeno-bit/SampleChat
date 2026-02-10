@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <!-- 헤더 (채팅방 배경과 동일) -->
+    <!-- 헤더 (채팅방 배경과 동일, 검은색 텍스트/아이콘) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
@@ -21,7 +21,7 @@
             android:contentDescription="뒤로가기"
             android:padding="8dp"
             android:src="@drawable/ic_back_arrow"
-            app:tint="#FFFFFF" />
+            app:tint="#000000" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -34,7 +34,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="댓글"
-                android:textColor="#FFFFFF"
+                android:textColor="#000000"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -43,130 +43,150 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="테스트"
-                android:textColor="#DDDDDD"
+                android:textColor="#444444"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 메인 콘텐츠 (채팅 배경색) -->
-    <FrameLayout
+    <!-- 스크롤 가능한 콘텐츠 영역 -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_view"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="@color/chat_bg">
+        android:background="@color/chat_bg"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical">
 
-            <!-- 날짜 구분선 -->
-            <TextView
-                android:id="@+id/date_divider"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginVertical="12dp"
-                android:background="@drawable/bg_date_divider"
-                android:drawableEnd="@drawable/ic_chevron_right"
-                android:drawablePadding="4dp"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp"
-                android:textColor="#4A4A4A"
-                android:textSize="12sp"
-                tools:text="2026년 2월 10일 화요일" />
-
-            <!-- 원본 메시지 영역 (채팅방과 동일한 형식) -->
+            <!-- 원본 메시지 영역 (어두운 파란색 배경) -->
             <LinearLayout
-                android:id="@+id/original_message_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="4dp">
+                android:background="@color/thread_original_bg"
+                android:orientation="vertical"
+                android:paddingBottom="12dp">
 
-                <!-- 프로필 이미지 -->
-                <ImageView
-                    android:id="@+id/original_profile"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:background="@drawable/bg_profile_circle"
-                    android:contentDescription="프로필"
-                    android:padding="8dp"
-                    android:src="@android:drawable/sym_def_app_icon" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
+                <!-- 날짜 구분선 -->
+                <TextView
+                    android:id="@+id/date_divider"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginVertical="12dp"
+                    android:background="@drawable/bg_date_divider"
+                    android:drawableEnd="@drawable/ic_chevron_right"
+                    android:drawablePadding="4dp"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="6dp"
+                    android:textColor="#4A4A4A"
+                    android:textSize="12sp"
+                    tools:text="2026년 2월 10일 화요일" />
 
-                    <!-- 발신자 이름 -->
-                    <TextView
-                        android:id="@+id/original_sender"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        tools:text="제노" />
+                <!-- 원본 메시지 -->
+                <LinearLayout
+                    android:id="@+id/original_message_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="4dp">
 
-                    <!-- 원본 말풍선 + 시간 -->
+                    <!-- 프로필 이미지 -->
+                    <ImageView
+                        android:id="@+id/original_profile"
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:background="@drawable/bg_profile_circle"
+                        android:contentDescription="프로필"
+                        android:padding="8dp"
+                        android:src="@android:drawable/sym_def_app_icon" />
+
                     <LinearLayout
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:orientation="horizontal">
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
+                        <!-- 발신자 이름 -->
                         <TextView
-                            android:id="@+id/original_bubble"
+                            android:id="@+id/original_sender"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:background="@drawable/bg_bubble_others"
-                            android:maxWidth="220dp"
-                            android:paddingHorizontal="12dp"
-                            android:paddingVertical="8dp"
                             android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            tools:text="Test1" />
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            tools:text="제노" />
 
-                        <TextView
-                            android:id="@+id/original_time"
+                        <!-- 원본 말풍선 + 시간 -->
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="bottom"
-                            android:layout_marginStart="6dp"
-                            android:layout_marginBottom="2dp"
-                            android:textColor="@color/text_secondary"
-                            android:textSize="11sp"
-                            tools:text="오후 6:58" />
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/original_bubble"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_bubble_others"
+                                android:maxWidth="220dp"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="8dp"
+                                android:textColor="@color/text_primary"
+                                android:textSize="15sp"
+                                tools:text="Test1" />
+
+                            <TextView
+                                android:id="@+id/original_time"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="bottom"
+                                android:layout_marginStart="6dp"
+                                android:layout_marginBottom="2dp"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp"
+                                tools:text="오후 6:58" />
+                        </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- 댓글 수 표시 -->
-            <TextView
-                android:id="@+id/reply_count_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="12dp"
-                android:paddingBottom="8dp"
-                android:textColor="#4A4A4A"
-                android:textSize="13sp"
-                tools:text="댓글 1개" />
-
-            <!-- 댓글 목록 -->
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/replies_recycler"
+            <!-- 댓글 영역 (채팅방과 동일한 밝은 배경) -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:clipToPadding="false"
-                android:paddingBottom="8dp" />
+                android:background="@color/chat_bg"
+                android:orientation="vertical">
+
+                <!-- 댓글 수 표시 -->
+                <TextView
+                    android:id="@+id/reply_count_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="8dp"
+                    android:textColor="#4A4A4A"
+                    android:textSize="13sp"
+                    tools:text="댓글 1개" />
+
+                <!-- 댓글 목록 -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/replies_recycler"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false"
+                    android:paddingBottom="8dp" />
+            </LinearLayout>
         </LinearLayout>
-    </FrameLayout>
+    </androidx.core.widget.NestedScrollView>
 
     <!-- 하단 입력 영역 (흰색 배경) -->
     <LinearLayout
@@ -188,7 +208,8 @@
                 android:id="@+id/send_to_chat_checkbox"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:button="@drawable/checkbox_send_to_chat" />
+                android:button="@drawable/checkbox_send_to_chat"
+                app:buttonTint="@null" />
 
             <TextView
                 android:layout_width="wrap_content"

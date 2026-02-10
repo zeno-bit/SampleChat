@@ -19,7 +19,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- 헤더 (채팅방 배경과 동일) -->
+        <!-- 헤더 (채팅방 배경과 동일, 검은색 텍스트/아이콘) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="56dp"
@@ -33,7 +33,7 @@
                 android:contentDescription="뒤로가기"
                 android:padding="8dp"
                 android:src="@drawable/ic_back_arrow"
-                app:tint="#FFFFFF" />
+                app:tint="#000000" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -46,17 +46,17 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="테스트 1"
-                    android:textColor="#FFFFFF"
+                    android:textColor="#000000"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:drawableEnd="@drawable/ic_chevron_down_white"
+                    android:drawableEnd="@drawable/ic_chevron_down"
                     android:drawablePadding="2dp"
                     android:text="공유하기"
-                    android:textColor="#DDDDDD"
+                    android:textColor="#444444"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -66,7 +66,7 @@
                 android:contentDescription="검색"
                 android:padding="8dp"
                 android:src="@drawable/ic_search"
-                app:tint="#FFFFFF" />
+                app:tint="#000000" />
 
             <ImageView
                 android:layout_width="40dp"
@@ -74,7 +74,7 @@
                 android:contentDescription="메뉴"
                 android:padding="8dp"
                 android:src="@drawable/ic_menu"
-                app:tint="#FFFFFF" />
+                app:tint="#000000" />
         </LinearLayout>
 
         <!-- ChatLogRecyclerView 영역 -->

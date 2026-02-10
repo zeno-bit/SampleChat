@@ -43,6 +43,7 @@ class ThreadActivity : AppCompatActivity() {
     }
 
     private lateinit var recyclerView: RecyclerView
+    private lateinit var scrollView: androidx.core.widget.NestedScrollView
     private lateinit var originalBubble: TextView
     private lateinit var originalSender: TextView
     private lateinit var originalTime: TextView
@@ -59,6 +60,7 @@ class ThreadActivity : AppCompatActivity() {
     private lateinit var adapter: ThreadReplyAdapter
     private var originalMessageId: Long = 0
     private var currentReplyCount: Int = 0
+    private var pendingChatMessage: String? = null  // 채팅방에 보낼 메시지 저장
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,6 +73,7 @@ class ThreadActivity : AppCompatActivity() {
     }
 
     private fun initViews() {
+        scrollView = findViewById(R.id.scroll_view)
         recyclerView = findViewById(R.id.replies_recycler)
         originalBubble = findViewById(R.id.original_bubble)
         originalSender = findViewById(R.id.original_sender)
@@ -152,7 +155,7 @@ class ThreadActivity : AppCompatActivity() {
 
         replies.add(newReply)
         adapter.notifyItemInserted(replies.size - 1)
-        recyclerView.scrollToPosition(replies.size - 1)
+        scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
 
         // 댓글 수 증가 및 업데이트
         currentReplyCount++
@@ -160,8 +163,11 @@ class ThreadActivity : AppCompatActivity() {
 
         replyEditText.text.clear()
 
-        // 항상 업데이트된 댓글 수와 댓글 목록 반환
-        updateResult(text.takeIf { sendToChatCheckbox.isChecked })
+        // 체크박스가 체크되어 있으면 채팅방에 보낼 메시지 저장, 아니면 초기화
+        pendingChatMessage = if (sendToChatCheckbox.isChecked) text else null
+
+        // 결과 업데이트
+        updateResult()
 
         // 자동 응답 (테스트용)
         scheduleAutoReply(text)
@@ -180,26 +186,26 @@ class ThreadActivity : AppCompatActivity() {
 
             replies.add(autoReply)
             adapter.notifyItemInserted(replies.size - 1)
-            recyclerView.scrollToPosition(replies.size - 1)
+            scrollView.post { scrollView.fullScroll(View.FOCUS_DOWN) }
 
             // 댓글 수 증가 및 업데이트
             currentReplyCount++
             updateReplyCount()
 
-            // 결과 업데이트 (채팅방에는 자동 응답 안 보냄)
-            updateResult(null)
+            // 결과 업데이트
+            updateResult()
         }, 1500)
     }
 
-    private fun updateResult(replyTextForChat: String?) {
+    private fun updateResult() {
         val resultIntent = android.content.Intent().apply {
             putExtra(RESULT_UPDATED_REPLY_COUNT, currentReplyCount)
             putExtra(RESULT_ORIGINAL_MESSAGE_ID, originalMessageId)
             putExtra(RESULT_REPLIES, ArrayList(replies))
 
-            // 체크박스가 체크된 경우에만 채팅방에 메시지 전송
-            if (replyTextForChat != null) {
-                putExtra(RESULT_REPLY_TEXT, replyTextForChat)
+            // pendingChatMessage가 있으면 채팅방에 메시지 전송
+            pendingChatMessage?.let { text ->
+                putExtra(RESULT_REPLY_TEXT, text)
                 putExtra(RESULT_ORIGINAL_MESSAGE_TEXT, intent.getStringExtra(EXTRA_MESSAGE_TEXT))
                 putExtra(RESULT_ORIGINAL_SENDER_NAME, intent.getStringExtra(EXTRA_SENDER_NAME))
             }
