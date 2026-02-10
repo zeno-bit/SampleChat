@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/menu_plan_a"
+        android:title="A안" />
+    <item
+        android:id="@+id/menu_plan_b"
+        android:title="B안" />
+    <item
+        android:id="@+id/menu_legacy"
+        android:title="기존" />
+</menu>

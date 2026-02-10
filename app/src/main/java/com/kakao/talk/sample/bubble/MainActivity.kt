@@ -245,22 +245,23 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * 스와이프 답장 설정
-     * - 일반 메시지 스와이프 → 답장 모드 (채팅방에서 답장)
-     * - 댓글 메시지 스와이프 → 스레드 뷰로 진입
+     * 모드에 따라 다른 동작:
+     * - 기존: 댓글 메시지 스와이프 → 스레드 뷰로 진입
+     * - A안/B안: 댓글 메시지 스와이프 → 채팅방에서 바로 답장
      */
     private fun setupSwipeToReply() {
         val swipeCallback = SwipeToReplyCallback { position ->
             adapter.getMessage(position)?.let { message ->
-                if (message.replyTo != null) {
-                    // 댓글 메시지인 경우: 원본 스레드로 진입
-                    val originalMessage = messages.find { it.id == message.replyTo.messageId }
-                    if (originalMessage != null) {
-                        openThreadView(originalMessage)
-                    }
-                } else {
-                    // 일반 메시지인 경우: 답장 모드
-                    enterReplyMode(message)
-                }
+                // 현재 설정된 모드에 맞는 핸들러 사용
+                val mode = ReplyModeManager.getReplyMode(this)
+                val handler = getSwipeHandler(mode)
+
+                handler.handleSwipe(
+                    message = message,
+                    allMessages = messages,
+                    onEnterReplyMode = { enterReplyMode(it) },
+                    onOpenThread = { openThreadView(it) }
+                )
             }
         }
         ItemTouchHelper(swipeCallback).attachToRecyclerView(recyclerView)

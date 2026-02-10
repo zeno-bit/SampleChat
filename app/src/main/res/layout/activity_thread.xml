@@ -46,6 +46,16 @@
                 android:textColor="#444444"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <!-- 설정 버튼 -->
+        <ImageView
+            android:id="@+id/settings_button"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="설정"
+            android:padding="8dp"
+            android:src="@drawable/ic_settings"
+            app:tint="#000000" />
     </LinearLayout>
 
     <!-- 스크롤 가능한 콘텐츠 영역 -->

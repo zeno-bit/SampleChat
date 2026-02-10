@@ -9,7 +9,9 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.addTextChangedListener
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -52,6 +54,7 @@ class ThreadActivity : AppCompatActivity() {
     private lateinit var dateDivider: TextView
     private lateinit var replyCountLabel: TextView
     private lateinit var backButton: ImageView
+    private lateinit var settingsButton: ImageView
     private lateinit var replyEditText: EditText
     private lateinit var sendButton: ImageView
     private lateinit var sendToChatCheckbox: CheckBox
@@ -88,6 +91,9 @@ class ThreadActivity : AppCompatActivity() {
         sendToChatCheckbox = findViewById(R.id.send_to_chat_checkbox)
 
         backButton.setOnClickListener { finish() }
+
+        settingsButton = findViewById(R.id.settings_button)
+        settingsButton.setOnClickListener { showReplyModeMenu() }
 
         adapter = ThreadReplyAdapter(replies)
         recyclerView.layoutManager = LinearLayoutManager(this)
@@ -235,6 +241,40 @@ class ThreadActivity : AppCompatActivity() {
 
     private fun currentTime(): String {
         return SimpleDateFormat("a h:mm", Locale.KOREAN).format(Date())
+    }
+
+    /**
+     * 답장 모드 설정 메뉴 표시
+     */
+    private fun showReplyModeMenu() {
+        val popup = PopupMenu(this, settingsButton)
+        popup.menuInflater.inflate(R.menu.menu_reply_mode, popup.menu)
+
+        // 현재 선택된 모드 표시
+        val currentMode = ReplyModeManager.getReplyMode(this)
+        val menuItemId = when (currentMode) {
+            ReplyModeManager.ReplyMode.PLAN_A -> R.id.menu_plan_a
+            ReplyModeManager.ReplyMode.PLAN_B -> R.id.menu_plan_b
+            ReplyModeManager.ReplyMode.LEGACY -> R.id.menu_legacy
+        }
+        popup.menu.findItem(menuItemId)?.let {
+            it.title = "${it.title} (선택됨)"
+        }
+
+        popup.setOnMenuItemClickListener { menuItem ->
+            val newMode = when (menuItem.itemId) {
+                R.id.menu_plan_a -> ReplyModeManager.ReplyMode.PLAN_A
+                R.id.menu_plan_b -> ReplyModeManager.ReplyMode.PLAN_B
+                R.id.menu_legacy -> ReplyModeManager.ReplyMode.LEGACY
+                else -> return@setOnMenuItemClickListener false
+            }
+
+            ReplyModeManager.setReplyMode(this, newMode)
+            Toast.makeText(this, "${newMode.displayName} 모드로 변경되었습니다", Toast.LENGTH_SHORT).show()
+            true
+        }
+
+        popup.show()
     }
 }
 
