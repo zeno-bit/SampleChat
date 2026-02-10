@@ -103,8 +103,6 @@ class MainActivity : AppCompatActivity() {
                 val replyText = data.getStringExtra(ThreadActivity.RESULT_REPLY_TEXT)
                 val originalMessageText = data.getStringExtra(ThreadActivity.RESULT_ORIGINAL_MESSAGE_TEXT)
                 val originalSenderName = data.getStringExtra(ThreadActivity.RESULT_ORIGINAL_SENDER_NAME)
-                val quoteText = data.getStringExtra(ThreadActivity.RESULT_QUOTE_TEXT)
-                val quoteSender = data.getStringExtra(ThreadActivity.RESULT_QUOTE_SENDER)
                 val updatedReplies = data.getSerializableExtra(ThreadActivity.RESULT_REPLIES) as? ArrayList<ThreadReply>
 
                 // 스레드 댓글 목록 저장
@@ -123,7 +121,7 @@ class MainActivity : AppCompatActivity() {
 
                 // "채팅방에 함께 보내기"가 체크된 경우 메시지 추가
                 if (!replyText.isNullOrEmpty() && originalMessageId != 0L) {
-                    addReplyFromThread(replyText, originalMessageId, originalMessageText, originalSenderName, quoteText, quoteSender)
+                    addReplyFromThread(replyText, originalMessageId, originalMessageText, originalSenderName)
                 }
             }
         }
@@ -190,6 +188,12 @@ class MainActivity : AppCompatActivity() {
                 val originalMessage = messages.find { it.id == originalMessageId }
                 originalMessage?.let { openThreadView(it) }
             }
+
+            override fun getThreadReplyCount(messageId: Long): Int {
+                // 해당 메시지의 스레드 루트를 찾아서 댓글 수 반환
+                val rootMessage = findThreadRootMessageById(messageId)
+                return rootMessage?.replyCount ?: 0
+            }
         })
 
         val layoutManager = LinearLayoutManager(this).apply {
@@ -253,22 +257,20 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * 스레드 뷰에서 "채팅방에도 보내기"로 전송된 메시지 추가
-     * B안: 답장 모드인 경우 인용 정보를 포함하여 추가
+     * 채팅방에서는 항상 스레드 원문에 답장한 것으로 표시 (댓글 칩 포함)
      */
     private fun addReplyFromThread(
         replyText: String,
         rootMessageId: Long,
         rootMessageText: String?,
-        rootSenderName: String?,
-        quoteText: String?,
-        quoteSender: String?
+        rootSenderName: String?
     ) {
-        // 인용 정보가 있으면 답장 말풍선으로 표시
-        val replyInfo = if (quoteText != null && quoteSender != null) {
+        // 항상 스레드 원문에 답장하는 것으로 표시
+        val replyInfo = if (rootMessageText != null && rootSenderName != null) {
             ReplyInfo(
-                messageId = rootMessageId,  // 스크롤 용도
-                senderName = quoteSender,
-                text = quoteText
+                messageId = rootMessageId,
+                senderName = rootSenderName,
+                text = rootMessageText
             )
         } else {
             null
@@ -292,15 +294,15 @@ class MainActivity : AppCompatActivity() {
             root.replyCount++
             adapter.updateReplyCount(root.id, root.replyCount)
 
-            // 스레드 댓글 목록에도 추가
+            // 스레드 댓글 목록에도 추가 (채팅방에도 보내기는 항상 일반 말풍선)
             val threadReply = ThreadReply(
                 id = newMessage.id,
                 text = replyText,
                 senderName = "나",
                 timestamp = newMessage.timestamp,
                 isMine = true,
-                quoteText = quoteText,
-                quoteSender = quoteSender
+                quoteText = null,  // 채팅방에도 보내기는 댓글뷰에서 일반 말풍선
+                quoteSender = null
             )
             val replies = threadRepliesMap.getOrPut(root.id) { arrayListOf() }
             replies.add(threadReply)
@@ -488,6 +490,8 @@ class MainActivity : AppCompatActivity() {
                         // 스레드 댓글 목록에도 추가 (루트 메시지의 스레드에)
                         // B안: 답장 정보를 인용 정보로 포함
                         val mode = ReplyModeManager.getReplyMode(this)
+                        // 인용 대상이 루트 메시지인지 댓글인지 확인
+                        val quoteReplyId = if (info.messageId == rootMessage.id) null else info.messageId
                         val threadReply = ThreadReply(
                             id = newMessage.id,
                             text = text,
@@ -495,7 +499,8 @@ class MainActivity : AppCompatActivity() {
                             timestamp = newMessage.timestamp,
                             isMine = true,
                             quoteText = if (mode == ReplyModeManager.ReplyMode.PLAN_B) info.text else null,
-                            quoteSender = if (mode == ReplyModeManager.ReplyMode.PLAN_B) info.senderName else null
+                            quoteSender = if (mode == ReplyModeManager.ReplyMode.PLAN_B) info.senderName else null,
+                            quoteReplyId = if (mode == ReplyModeManager.ReplyMode.PLAN_B) quoteReplyId else null
                         )
                         val replies = threadRepliesMap.getOrPut(rootMessage.id) { arrayListOf() }
                         replies.add(threadReply)

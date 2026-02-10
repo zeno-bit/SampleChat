@@ -20,6 +20,8 @@ interface ReplyClickListener {
     fun onReplyCountChipClick(message: ChatMessage)
     /** 원본 메시지 ID로 스레드 뷰 열기 */
     fun onOpenThreadByMessageId(originalMessageId: Long)
+    /** 스레드 루트의 댓글 수 조회 */
+    fun getThreadReplyCount(messageId: Long): Int
 }
 
 /**
@@ -222,7 +224,9 @@ class ChatAdapter(
                 // 이 메시지가 다른 메시지에 대한 답장인 경우
                 message.replyTo != null -> {
                     replyCountChip?.visibility = View.VISIBLE
-                    replyCountChip?.text = "댓글 보기"
+                    // 스레드 루트의 댓글 수 조회하여 표시
+                    val count = replyClickListener?.getThreadReplyCount(message.replyTo.messageId) ?: 0
+                    replyCountChip?.text = if (count > 0) "댓글 ${count}개" else "댓글 보기"
                     replyCountChip?.setOnClickListener {
                         // 원본 메시지의 스레드 뷰 열기
                         replyClickListener?.onOpenThreadByMessageId(message.replyTo.messageId)
