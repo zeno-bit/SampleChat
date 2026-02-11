@@ -13,9 +13,11 @@ import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.core.widget.addTextChangedListener
@@ -103,6 +105,8 @@ class MainActivity : AppCompatActivity() {
                 val replyText = data.getStringExtra(ThreadActivity.RESULT_REPLY_TEXT)
                 val originalMessageText = data.getStringExtra(ThreadActivity.RESULT_ORIGINAL_MESSAGE_TEXT)
                 val originalSenderName = data.getStringExtra(ThreadActivity.RESULT_ORIGINAL_SENDER_NAME)
+                val quoteText = data.getStringExtra(ThreadActivity.RESULT_QUOTE_TEXT)
+                val quoteSender = data.getStringExtra(ThreadActivity.RESULT_QUOTE_SENDER)
                 val updatedReplies = data.getSerializableExtra(ThreadActivity.RESULT_REPLIES) as? ArrayList<ThreadReply>
 
                 // 스레드 댓글 목록 저장
@@ -121,13 +125,14 @@ class MainActivity : AppCompatActivity() {
 
                 // "채팅방에 함께 보내기"가 체크된 경우 메시지 추가
                 if (!replyText.isNullOrEmpty() && originalMessageId != 0L) {
-                    addReplyFromThread(replyText, originalMessageId, originalMessageText, originalSenderName)
+                    addReplyFromThread(replyText, originalMessageId, originalMessageText, originalSenderName, quoteText, quoteSender)
                 }
             }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -157,13 +162,12 @@ class MainActivity : AppCompatActivity() {
         menuButton = findViewById(R.id.menu_button)
         menuButton.setOnClickListener { showReplyModeMenu() }
 
-        binding.root.setOnApplyWindowInsetsListener { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
             val safeInsets = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or
                         WindowInsetsCompat.Type.ime() or
                         WindowInsetsCompat.Type.displayCutout()
             )
-
             v.updatePadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
             insets
         }
@@ -257,16 +261,26 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * 스레드 뷰에서 "채팅방에도 보내기"로 전송된 메시지 추가
-     * 채팅방에서는 항상 스레드 원문에 답장한 것으로 표시 (댓글 칩 포함)
+     * B안 스와이프 답장: 인용 정보 포함, 그 외: 스레드 원문에 답장
      */
     private fun addReplyFromThread(
         replyText: String,
         rootMessageId: Long,
         rootMessageText: String?,
-        rootSenderName: String?
+        rootSenderName: String?,
+        quoteText: String?,
+        quoteSender: String?
     ) {
-        // 항상 스레드 원문에 답장하는 것으로 표시
-        val replyInfo = if (rootMessageText != null && rootSenderName != null) {
+        // 인용 정보가 있으면 스와이프 답장, 없으면 스레드 원문에 답장
+        val replyInfo = if (quoteText != null && quoteSender != null) {
+            // B안 스와이프 답장: 스와이프한 댓글 인용
+            ReplyInfo(
+                messageId = rootMessageId,  // 스크롤 용도
+                senderName = quoteSender,
+                text = quoteText
+            )
+        } else if (rootMessageText != null && rootSenderName != null) {
+            // 일반 답장: 스레드 원문 인용
             ReplyInfo(
                 messageId = rootMessageId,
                 senderName = rootSenderName,
@@ -294,15 +308,15 @@ class MainActivity : AppCompatActivity() {
             root.replyCount++
             adapter.updateReplyCount(root.id, root.replyCount)
 
-            // 스레드 댓글 목록에도 추가 (채팅방에도 보내기는 항상 일반 말풍선)
+            // 스레드 댓글 목록에도 추가 (인용 정보 포함)
             val threadReply = ThreadReply(
                 id = newMessage.id,
                 text = replyText,
                 senderName = "나",
                 timestamp = newMessage.timestamp,
                 isMine = true,
-                quoteText = null,  // 채팅방에도 보내기는 댓글뷰에서 일반 말풍선
-                quoteSender = null
+                quoteText = quoteText,
+                quoteSender = quoteSender
             )
             val replies = threadRepliesMap.getOrPut(root.id) { arrayListOf() }
             replies.add(threadReply)
@@ -488,8 +502,7 @@ class MainActivity : AppCompatActivity() {
                         adapter.updateReplyCount(rootMessage.id, rootMessage.replyCount)
 
                         // 스레드 댓글 목록에도 추가 (루트 메시지의 스레드에)
-                        // B안: 답장 정보를 인용 정보로 포함
-                        val mode = ReplyModeManager.getReplyMode(this)
+                        // 항상 인용 정보 저장 (표시는 모드에 따라 결정)
                         // 인용 대상이 루트 메시지인지 댓글인지 확인
                         val quoteReplyId = if (info.messageId == rootMessage.id) null else info.messageId
                         val threadReply = ThreadReply(
@@ -498,9 +511,9 @@ class MainActivity : AppCompatActivity() {
                             senderName = "나",
                             timestamp = newMessage.timestamp,
                             isMine = true,
-                            quoteText = if (mode == ReplyModeManager.ReplyMode.PLAN_B) info.text else null,
-                            quoteSender = if (mode == ReplyModeManager.ReplyMode.PLAN_B) info.senderName else null,
-                            quoteReplyId = if (mode == ReplyModeManager.ReplyMode.PLAN_B) quoteReplyId else null
+                            quoteText = info.text,
+                            quoteSender = info.senderName,
+                            quoteReplyId = quoteReplyId
                         )
                         val replies = threadRepliesMap.getOrPut(rootMessage.id) { arrayListOf() }
                         replies.add(threadReply)
@@ -586,6 +599,8 @@ class MainActivity : AppCompatActivity() {
             }
 
             ReplyModeManager.setReplyMode(this, newMode)
+            // 모드 변경 시 모든 말풍선 다시 그리기
+            adapter.notifyDataSetChanged()
             Toast.makeText(this, "${newMode.displayName} 모드로 변경되었습니다", Toast.LENGTH_SHORT).show()
             true
         }

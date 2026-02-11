@@ -93,12 +93,31 @@ class ChatAdapter(
         return messages.indexOfFirst { it.id == messageId }
     }
 
-    /** 특정 메시지의 댓글 수 업데이트 */
+    /** 특정 메시지의 댓글 수 업데이트 및 스레드 내 모든 메시지 새로고침 */
     fun updateReplyCount(messageId: Long, count: Int) {
         val index = messages.indexOfFirst { it.id == messageId }
         if (index >= 0) {
             messages[index].replyCount = count
             notifyItemChanged(index)
+        }
+
+        // 해당 스레드에 속한 모든 메시지도 새로고침 (댓글 칩 숫자 동기화)
+        messages.forEachIndexed { idx, msg ->
+            if (msg.replyTo != null) {
+                // replyTo 체인을 따라가서 이 메시지가 해당 스레드에 속하는지 확인
+                var currentId = msg.replyTo.messageId
+                while (currentId != messageId) {
+                    val parent = messages.find { it.id == currentId }
+                    if (parent?.replyTo != null) {
+                        currentId = parent.replyTo.messageId
+                    } else {
+                        break
+                    }
+                }
+                if (currentId == messageId) {
+                    notifyItemChanged(idx)
+                }
+            }
         }
     }
 

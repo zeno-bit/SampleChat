@@ -10,7 +10,11 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.core.widget.addTextChangedListener
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -41,6 +45,8 @@ class ThreadActivity : AppCompatActivity() {
         const val RESULT_ORIGINAL_SENDER_NAME = "original_sender_name"
         const val RESULT_UPDATED_REPLY_COUNT = "updated_reply_count"
         const val RESULT_REPLIES = "result_replies"
+        const val RESULT_QUOTE_TEXT = "result_quote_text"
+        const val RESULT_QUOTE_SENDER = "result_quote_sender"
     }
 
     private lateinit var recyclerView: RecyclerView
@@ -70,18 +76,35 @@ class ThreadActivity : AppCompatActivity() {
     private var originalMessageId: Long = 0
     private var currentReplyCount: Int = 0
     private var pendingChatMessage: String? = null  // 채팅방에 보낼 메시지 저장
+    private var pendingQuoteText: String? = null    // 채팅방에 보낼 인용 텍스트
+    private var pendingQuoteSender: String? = null  // 채팅방에 보낼 인용 발신자
 
     // B안: 답장 대상 댓글
     private var replyTargetReply: ThreadReply? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_thread)
 
+        setupEdgeToEdge()
         initViews()
         loadOriginalMessage()
         setupInput()
         loadReplies()
+    }
+
+    private fun setupEdgeToEdge() {
+        val rootView = findViewById<View>(android.R.id.content)
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, insets ->
+            val safeInsets = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                        WindowInsetsCompat.Type.ime() or
+                        WindowInsetsCompat.Type.displayCutout()
+            )
+            v.updatePadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
+            insets
+        }
     }
 
     private fun initViews() {
@@ -119,7 +142,10 @@ class ThreadActivity : AppCompatActivity() {
         // 현재 모드 표시
         updateTitle()
 
-        adapter = ThreadReplyAdapter(replies) { quoteReplyId ->
+        adapter = ThreadReplyAdapter(
+            replies,
+            modeProvider = { ReplyModeManager.getReplyMode(this) }
+        ) { quoteReplyId ->
             // 인용 영역 클릭 시 원문으로 스크롤
             if (quoteReplyId == null) {
                 // 스레드 원문(상단)으로 스크롤
@@ -220,19 +246,18 @@ class ThreadActivity : AppCompatActivity() {
         val mode = ReplyModeManager.getReplyMode(this)
         val isSendToChat = mode == ReplyModeManager.ReplyMode.PLAN_B && sendToChatCheckbox.isChecked
 
-        // B안: 스와이프로 답장 모드에 진입한 경우에만 인용 표시
-        // 단, "채팅방에도 보내기" 체크 시에는 댓글뷰에서 일반 말풍선으로 표시
+        // B안: 스와이프로 답장 모드에 진입한 경우 인용 표시
         val quoteText: String?
         val quoteSender: String?
         val quoteReplyId: Long?
 
-        if (mode == ReplyModeManager.ReplyMode.PLAN_B && replyTargetReply != null && !isSendToChat) {
-            // 답장 모드 + 채팅방에 안보냄: 선택한 댓글에 대한 대댓글
+        if (mode == ReplyModeManager.ReplyMode.PLAN_B && replyTargetReply != null) {
+            // 답장 모드: 선택한 댓글에 대한 대댓글
             quoteText = replyTargetReply!!.text
             quoteSender = replyTargetReply!!.senderName
             quoteReplyId = replyTargetReply!!.id
         } else {
-            // 일반 말풍선 (답장 모드 아님, A안/기존, 또는 채팅방에도 보내기)
+            // 일반 말풍선 (답장 모드 아님, A안/기존)
             quoteText = null
             quoteSender = null
             quoteReplyId = null
@@ -260,7 +285,15 @@ class ThreadActivity : AppCompatActivity() {
         replyEditText.text.clear()
 
         // B안에서 체크박스가 체크되어 있으면 채팅방에도 보내기
-        pendingChatMessage = if (isSendToChat) text else null
+        if (isSendToChat) {
+            pendingChatMessage = text
+            pendingQuoteText = quoteText
+            pendingQuoteSender = quoteSender
+        } else {
+            pendingChatMessage = null
+            pendingQuoteText = null
+            pendingQuoteSender = null
+        }
 
         // 답장 모드 종료
         exitReplyMode()
@@ -306,11 +339,13 @@ class ThreadActivity : AppCompatActivity() {
             putExtra(RESULT_REPLIES, ArrayList(replies))
 
             // pendingChatMessage가 있으면 채팅방에 메시지 전송
-            // 채팅방에서는 항상 스레드 원문에 답장하는 것으로 표시
             pendingChatMessage?.let { text ->
                 putExtra(RESULT_REPLY_TEXT, text)
                 putExtra(RESULT_ORIGINAL_MESSAGE_TEXT, intent.getStringExtra(EXTRA_MESSAGE_TEXT))
                 putExtra(RESULT_ORIGINAL_SENDER_NAME, intent.getStringExtra(EXTRA_SENDER_NAME))
+                // 스와이프 답장인 경우 인용 정보 전달
+                putExtra(RESULT_QUOTE_TEXT, pendingQuoteText)
+                putExtra(RESULT_QUOTE_SENDER, pendingQuoteSender)
             }
         }
         setResult(RESULT_OK, resultIntent)
@@ -400,6 +435,7 @@ data class ThreadReply(
 
 class ThreadReplyAdapter(
     private val replies: List<ThreadReply>,
+    private val modeProvider: () -> ReplyModeManager.ReplyMode,  // 현재 모드 조회
     private val onQuoteClick: ((quoteReplyId: Long?) -> Unit)? = null  // 인용 영역 클릭 콜백 (null이면 원문)
 ) : RecyclerView.Adapter<ThreadReplyAdapter.ReplyViewHolder>() {
 
@@ -423,7 +459,8 @@ class ThreadReplyAdapter(
 
     override fun onBindViewHolder(holder: ReplyViewHolder, position: Int) {
         val reply = replies[position]
-        holder.bind(reply) { onQuoteClick?.invoke(reply.quoteReplyId) }
+        val showQuote = modeProvider() == ReplyModeManager.ReplyMode.PLAN_B
+        holder.bind(reply, showQuote) { onQuoteClick?.invoke(reply.quoteReplyId) }
     }
 
     override fun getItemCount() = replies.size
@@ -438,13 +475,13 @@ class ThreadReplyAdapter(
         private val quoteText: TextView? = itemView.findViewById(R.id.quote_text)
         private val replyIcon: ImageView? = itemView.findViewById(R.id.reply_icon)
 
-        fun bind(reply: ThreadReply, onQuoteClick: (() -> Unit)?) {
+        fun bind(reply: ThreadReply, showQuote: Boolean, onQuoteClick: (() -> Unit)?) {
             bubble.text = reply.text
             time.text = reply.timestamp
             nickname?.text = reply.senderName
 
-            // 인용 영역 (대댓글) + 답장 아이콘
-            if (reply.quoteText != null) {
+            // 인용 영역 (대댓글) + 답장 아이콘 - B안에서만 표시
+            if (showQuote && reply.quoteText != null) {
                 quoteContainer?.visibility = View.VISIBLE
                 quoteSender?.text = reply.quoteSender ?: ""
                 quoteText?.text = reply.quoteText

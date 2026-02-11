@@ -26,11 +26,11 @@ object ReplyModeManager {
     }
 
     fun getReplyMode(context: Context): ReplyMode {
-        val modeName = getPrefs(context).getString(KEY_REPLY_MODE, ReplyMode.LEGACY.name)
+        val modeName = getPrefs(context).getString(KEY_REPLY_MODE, ReplyMode.PLAN_A.name)
         return try {
-            ReplyMode.valueOf(modeName ?: ReplyMode.LEGACY.name)
+            ReplyMode.valueOf(modeName ?: ReplyMode.PLAN_A.name)
         } catch (e: IllegalArgumentException) {
-            ReplyMode.LEGACY
+            ReplyMode.PLAN_A
         }
     }
 
