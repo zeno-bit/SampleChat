@@ -269,12 +269,12 @@
             android:orientation="horizontal"
             android:visibility="gone">
 
-            <CheckBox
+            <androidx.appcompat.widget.AppCompatCheckBox
                 android:id="@+id/send_to_chat_checkbox"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:button="@drawable/checkbox_send_to_chat"
-                app:buttonTint="@null" />
+                android:background="@null" />
 
             <TextView
                 android:layout_width="wrap_content"

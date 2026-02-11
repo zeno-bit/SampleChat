@@ -5,7 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.widget.CheckBox
+import androidx.appcompat.widget.AppCompatCheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -62,7 +62,7 @@ class ThreadActivity : AppCompatActivity() {
     private lateinit var titleText: TextView
     private lateinit var replyEditText: EditText
     private lateinit var sendButton: ImageView
-    private lateinit var sendToChatCheckbox: CheckBox
+    private lateinit var sendToChatCheckbox: AppCompatCheckBox
 
     // B안: 답장 미리보기 UI
     private lateinit var replyPreviewContainer: LinearLayout
@@ -130,10 +130,10 @@ class ThreadActivity : AppCompatActivity() {
         replyPreviewClose = findViewById(R.id.reply_preview_close)
         replyPreviewClose.setOnClickListener { exitReplyMode() }
 
-        // B안: 채팅방에도 보내기 체크박스 (상시 노출)
+        // A안/B안: 채팅방에도 보내기 체크박스 (상시 노출)
         sendToChatContainer = findViewById(R.id.send_to_chat_container)
         val mode = ReplyModeManager.getReplyMode(this)
-        if (mode == ReplyModeManager.ReplyMode.PLAN_B) {
+        if (mode == ReplyModeManager.ReplyMode.PLAN_A || mode == ReplyModeManager.ReplyMode.PLAN_B) {
             sendToChatContainer.visibility = View.VISIBLE
         }
 
@@ -244,7 +244,7 @@ class ThreadActivity : AppCompatActivity() {
         if (text.isEmpty()) return
 
         val mode = ReplyModeManager.getReplyMode(this)
-        val isSendToChat = mode == ReplyModeManager.ReplyMode.PLAN_B && sendToChatCheckbox.isChecked
+        val isSendToChat = (mode == ReplyModeManager.ReplyMode.PLAN_A || mode == ReplyModeManager.ReplyMode.PLAN_B) && sendToChatCheckbox.isChecked
 
         // B안: 스와이프로 답장 모드에 진입한 경우 인용 표시
         val quoteText: String?
@@ -480,8 +480,9 @@ class ThreadReplyAdapter(
             time.text = reply.timestamp
             nickname?.text = reply.senderName
 
-            // 인용 영역 (대댓글) + 답장 아이콘 - B안에서만 표시
-            if (showQuote && reply.quoteText != null) {
+            // 인용 영역 (대댓글) + 답장 아이콘 - B안에서 다른 댓글에 답장한 경우만 표시
+            // (원문에 답장한 경우 quoteReplyId가 null이므로 일반 말풍선으로 표시)
+            if (showQuote && reply.quoteText != null && reply.quoteReplyId != null) {
                 quoteContainer?.visibility = View.VISIBLE
                 quoteSender?.text = reply.quoteSender ?: ""
                 quoteText?.text = reply.quoteText
