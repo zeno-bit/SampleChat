@@ -47,6 +47,10 @@ class ThreadActivity : AppCompatActivity() {
         const val RESULT_REPLIES = "result_replies"
         const val RESULT_QUOTE_TEXT = "result_quote_text"
         const val RESULT_QUOTE_SENDER = "result_quote_sender"
+        const val RESULT_QUOTE_REPLY_ID = "result_quote_reply_id"
+
+        // 특정 답글로 스크롤하기 위한 extra
+        const val EXTRA_TARGET_REPLY_ID = "target_reply_id"
     }
 
     private lateinit var recyclerView: RecyclerView
@@ -70,6 +74,7 @@ class ThreadActivity : AppCompatActivity() {
     private lateinit var replyPreviewText: TextView
     private lateinit var replyPreviewClose: ImageView
     private lateinit var sendToChatContainer: LinearLayout
+    private lateinit var addButton: ImageView
 
     private val replies = mutableListOf<ThreadReply>()
     private lateinit var adapter: ThreadReplyAdapter
@@ -78,6 +83,7 @@ class ThreadActivity : AppCompatActivity() {
     private var pendingChatMessage: String? = null  // 채팅방에 보낼 메시지 저장
     private var pendingQuoteText: String? = null    // 채팅방에 보낼 인용 텍스트
     private var pendingQuoteSender: String? = null  // 채팅방에 보낼 인용 발신자
+    private var pendingQuoteReplyId: Long? = null   // 채팅방에 보낼 인용 댓글 ID
 
     // B안: 답장 대상 댓글
     private var replyTargetReply: ThreadReply? = null
@@ -92,6 +98,47 @@ class ThreadActivity : AppCompatActivity() {
         loadOriginalMessage()
         setupInput()
         loadReplies()
+
+        // 특정 댓글로 스크롤 (채팅방에서 답장 말풍선 인용 영역 클릭 시)
+        val targetReplyId = intent.getLongExtra(EXTRA_TARGET_REPLY_ID, 0)
+        if (targetReplyId != 0L) {
+            scrollToReplyAndHighlight(targetReplyId)
+        } else if (!ReplyModeManager.isShowReplyChip(this)) {
+            // 원문 말풍선 포커스 효과 (댓글 표시 설정이 꺼져있을 때)
+            highlightOriginalMessage()
+        }
+    }
+
+    /**
+     * 특정 댓글로 스크롤하고 하이라이트
+     */
+    private fun scrollToReplyAndHighlight(replyId: Long) {
+        recyclerView.post {
+            val position = replies.indexOfFirst { it.id == replyId }
+            if (position >= 0) {
+                // 먼저 해당 위치로 스크롤
+                recyclerView.scrollToPosition(position)
+                recyclerView.post {
+                    val viewHolder = recyclerView.findViewHolderForAdapterPosition(position)
+                    viewHolder?.let {
+                        val targetY = it.itemView.top + recyclerView.top
+                        scrollView.smoothScrollTo(0, targetY)
+                    }
+                    // 하이라이트 효과
+                    recyclerView.postDelayed({
+                        recyclerView.findViewHolderForAdapterPosition(position)?.itemView?.let { view ->
+                            view.animate()
+                                .alpha(0.5f)
+                                .setDuration(150)
+                                .withEndAction {
+                                    view.animate().alpha(1f).setDuration(200).start()
+                                }
+                                .start()
+                        }
+                    }, 300)
+                }
+            }
+        }
     }
 
     private fun setupEdgeToEdge() {
@@ -129,6 +176,7 @@ class ThreadActivity : AppCompatActivity() {
         replyPreviewText = findViewById(R.id.reply_preview_text)
         replyPreviewClose = findViewById(R.id.reply_preview_close)
         replyPreviewClose.setOnClickListener { exitReplyMode() }
+        addButton = findViewById(R.id.add_button)
 
         // A안/B안: 채팅방에도 보내기 체크박스 (상시 노출)
         sendToChatContainer = findViewById(R.id.send_to_chat_container)
@@ -137,7 +185,7 @@ class ThreadActivity : AppCompatActivity() {
             sendToChatContainer.visibility = View.VISIBLE
         }
 
-        backButton.setOnClickListener { finish() }
+        backButton.setOnClickListener { finishWithAnimation() }
 
         // 현재 모드 표시
         updateTitle()
@@ -289,10 +337,12 @@ class ThreadActivity : AppCompatActivity() {
             pendingChatMessage = text
             pendingQuoteText = quoteText
             pendingQuoteSender = quoteSender
+            pendingQuoteReplyId = quoteReplyId
         } else {
             pendingChatMessage = null
             pendingQuoteText = null
             pendingQuoteSender = null
+            pendingQuoteReplyId = null
         }
 
         // 답장 모드 종료
@@ -346,6 +396,8 @@ class ThreadActivity : AppCompatActivity() {
                 // 스와이프 답장인 경우 인용 정보 전달
                 putExtra(RESULT_QUOTE_TEXT, pendingQuoteText)
                 putExtra(RESULT_QUOTE_SENDER, pendingQuoteSender)
+                // 인용된 댓글 ID (댓글뷰 내 댓글에 답장한 경우)
+                pendingQuoteReplyId?.let { putExtra(RESULT_QUOTE_REPLY_ID, it) }
             }
         }
         setResult(RESULT_OK, resultIntent)
@@ -386,6 +438,25 @@ class ThreadActivity : AppCompatActivity() {
     }
 
     /**
+     * 원문 말풍선 하이라이트 효과
+     * 댓글 표시 설정이 꺼져있을 때 댓글뷰 진입 시 원문 강조
+     */
+    private fun highlightOriginalMessage() {
+        originalMessageContainer.postDelayed({
+            originalBubble.animate()
+                .alpha(0.5f)
+                .setDuration(150)
+                .withEndAction {
+                    originalBubble.animate()
+                        .alpha(1f)
+                        .setDuration(200)
+                        .start()
+                }
+                .start()
+        }, 300)
+    }
+
+    /**
      * B안: 댓글 스와이프로 답장 모드 진입
      */
     private fun setupSwipeToReply() {
@@ -410,7 +481,16 @@ class ThreadActivity : AppCompatActivity() {
         replyPreviewText.text = reply.text
         replyPreviewContainer.visibility = View.VISIBLE
 
+        // + 버튼 숨기고 입력창 확장
+        addButton.visibility = View.GONE
+        (replyEditText.layoutParams as LinearLayout.LayoutParams).marginStart = 0
+        replyEditText.requestLayoutAnimated()
+
         replyEditText.requestFocus()
+    }
+
+    private fun View.requestLayoutAnimated() {
+        requestLayout()
     }
 
     /**
@@ -419,6 +499,23 @@ class ThreadActivity : AppCompatActivity() {
     private fun exitReplyMode() {
         replyTargetReply = null
         replyPreviewContainer.visibility = View.GONE
+
+        // + 버튼 복원하고 입력창 margin 복원
+        addButton.visibility = View.VISIBLE
+        val density = resources.displayMetrics.density
+        (replyEditText.layoutParams as LinearLayout.LayoutParams).marginStart = (4 * density).toInt()
+        replyEditText.requestLayoutAnimated()
+    }
+
+    private fun finishWithAnimation() {
+        finish()
+        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        super.onBackPressed()
+        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right)
     }
 }
 

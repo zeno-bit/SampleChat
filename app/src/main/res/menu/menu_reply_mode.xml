@@ -9,4 +9,8 @@
     <item
         android:id="@+id/menu_legacy"
         android:title="기존" />
+    <item
+        android:id="@+id/menu_show_reply_chip"
+        android:title="댓글 표시"
+        android:checkable="true" />
 </menu>

@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
                 val originalSenderName = data.getStringExtra(ThreadActivity.RESULT_ORIGINAL_SENDER_NAME)
                 val quoteText = data.getStringExtra(ThreadActivity.RESULT_QUOTE_TEXT)
                 val quoteSender = data.getStringExtra(ThreadActivity.RESULT_QUOTE_SENDER)
+                val quoteReplyId = data.getLongExtra(ThreadActivity.RESULT_QUOTE_REPLY_ID, 0).takeIf { it != 0L }
                 val updatedReplies = data.getSerializableExtra(ThreadActivity.RESULT_REPLIES) as? ArrayList<ThreadReply>
 
                 // 스레드 댓글 목록 저장
@@ -125,7 +126,7 @@ class MainActivity : AppCompatActivity() {
 
                 // "채팅방에 함께 보내기"가 체크된 경우 메시지 추가
                 if (!replyText.isNullOrEmpty() && originalMessageId != 0L) {
-                    addReplyFromThread(replyText, originalMessageId, originalMessageText, originalSenderName, quoteText, quoteSender)
+                    addReplyFromThread(replyText, originalMessageId, originalMessageText, originalSenderName, quoteText, quoteSender, quoteReplyId)
                 }
             }
         }
@@ -193,6 +194,11 @@ class MainActivity : AppCompatActivity() {
                 originalMessage?.let { openThreadView(it) }
             }
 
+            override fun onOpenThreadWithTargetReply(originalMessageId: Long, targetReplyId: Long) {
+                val originalMessage = messages.find { it.id == originalMessageId }
+                originalMessage?.let { openThreadView(it, targetReplyId) }
+            }
+
             override fun getThreadReplyCount(messageId: Long): Int {
                 // 해당 메시지의 스레드 루트를 찾아서 댓글 수 반환
                 val rootMessage = findThreadRootMessageById(messageId)
@@ -239,8 +245,9 @@ class MainActivity : AppCompatActivity() {
     /**
      * 댓글 스레드 뷰 열기
      * 항상 루트 메시지의 스레드를 연다.
+     * @param targetReplyId 특정 댓글로 스크롤/하이라이트 (null이면 스크롤 없음)
      */
-    private fun openThreadView(message: ChatMessage) {
+    private fun openThreadView(message: ChatMessage, targetReplyId: Long? = null) {
         // 루트 메시지 찾기
         val rootMessage = findThreadRootMessage(message)
 
@@ -255,8 +262,13 @@ class MainActivity : AppCompatActivity() {
             threadRepliesMap[rootMessage.id]?.let {
                 putExtra(ThreadActivity.EXTRA_REPLIES, it)
             }
+            // 특정 댓글로 스크롤하기 위한 ID
+            targetReplyId?.let {
+                putExtra(ThreadActivity.EXTRA_TARGET_REPLY_ID, it)
+            }
         }
         threadLauncher.launch(intent)
+        overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
     }
 
     /**
@@ -269,15 +281,17 @@ class MainActivity : AppCompatActivity() {
         rootMessageText: String?,
         rootSenderName: String?,
         quoteText: String?,
-        quoteSender: String?
+        quoteSender: String?,
+        quoteReplyId: Long? = null
     ) {
         // 인용 정보가 있으면 스와이프 답장, 없으면 스레드 원문에 답장
         val replyInfo = if (quoteText != null && quoteSender != null) {
             // B안 스와이프 답장: 스와이프한 댓글 인용
             ReplyInfo(
-                messageId = rootMessageId,  // 스크롤 용도
+                messageId = rootMessageId,  // 스레드 진입 용도
                 senderName = quoteSender,
-                text = quoteText
+                text = quoteText,
+                quoteReplyId = quoteReplyId  // 댓글뷰 내 특정 댓글로 포커스
             )
         } else if (rootMessageText != null && rootSenderName != null) {
             // 일반 답장: 스레드 원문 인용
@@ -590,19 +604,37 @@ class MainActivity : AppCompatActivity() {
             it.title = "${it.title} (선택됨)"
         }
 
-        popup.setOnMenuItemClickListener { menuItem ->
-            val newMode = when (menuItem.itemId) {
-                R.id.menu_plan_a -> ReplyModeManager.ReplyMode.PLAN_A
-                R.id.menu_plan_b -> ReplyModeManager.ReplyMode.PLAN_B
-                R.id.menu_legacy -> ReplyModeManager.ReplyMode.LEGACY
-                else -> return@setOnMenuItemClickListener false
-            }
+        // 댓글 표시 체크박스 상태 설정
+        popup.menu.findItem(R.id.menu_show_reply_chip)?.isChecked =
+            ReplyModeManager.isShowReplyChip(this)
 
-            ReplyModeManager.setReplyMode(this, newMode)
-            // 모드 변경 시 모든 말풍선 다시 그리기
-            adapter.notifyDataSetChanged()
-            Toast.makeText(this, "${newMode.displayName} 모드로 변경되었습니다", Toast.LENGTH_SHORT).show()
-            true
+        popup.setOnMenuItemClickListener { menuItem ->
+            when (menuItem.itemId) {
+                R.id.menu_plan_a, R.id.menu_plan_b, R.id.menu_legacy -> {
+                    val newMode = when (menuItem.itemId) {
+                        R.id.menu_plan_a -> ReplyModeManager.ReplyMode.PLAN_A
+                        R.id.menu_plan_b -> ReplyModeManager.ReplyMode.PLAN_B
+                        else -> ReplyModeManager.ReplyMode.LEGACY
+                    }
+
+                    ReplyModeManager.setReplyMode(this, newMode)
+                    // 모드 변경 시 모든 말풍선 다시 그리기
+                    adapter.notifyDataSetChanged()
+                    Toast.makeText(this, "${newMode.displayName} 모드로 변경되었습니다", Toast.LENGTH_SHORT).show()
+                    true
+                }
+                R.id.menu_show_reply_chip -> {
+                    val newValue = !menuItem.isChecked
+                    menuItem.isChecked = newValue
+                    ReplyModeManager.setShowReplyChip(this, newValue)
+                    // 댓글 표시 설정 변경 시 모든 말풍선 다시 그리기
+                    adapter.notifyDataSetChanged()
+                    val statusText = if (newValue) "표시" else "숨김"
+                    Toast.makeText(this, "댓글 칩 $statusText", Toast.LENGTH_SHORT).show()
+                    true
+                }
+                else -> false
+            }
         }
 
         popup.show()

@@ -20,6 +20,8 @@ interface ReplyClickListener {
     fun onReplyCountChipClick(message: ChatMessage)
     /** 원본 메시지 ID로 스레드 뷰 열기 */
     fun onOpenThreadByMessageId(originalMessageId: Long)
+    /** 원본 메시지 ID로 스레드 뷰 열고 특정 댓글로 포커스 */
+    fun onOpenThreadWithTargetReply(originalMessageId: Long, targetReplyId: Long)
     /** 스레드 루트의 댓글 수 조회 */
     fun getThreadReplyCount(messageId: Long): Int
 }
@@ -201,6 +203,9 @@ class ChatAdapter(
             // 댓글 수 칩 바인딩
             bindReplyCountChip(message, replyClickListener)
 
+            // 답장 말풍선 클릭 시 댓글뷰로 이동 (댓글 표시 꺼진 경우)
+            bindBubbleClick(message, replyClickListener)
+
             // 재활용된 ViewHolder의 애니메이션 잔여 상태 초기화
             itemView.translationY = 0f
             itemView.alpha = if (message.pendingAnimation) 0f else 1f
@@ -218,9 +223,19 @@ class ChatAdapter(
                 // 답장 말풍선 최소 크기 보장
                 bubbleContainer?.minimumWidth = (MIN_REPLY_BUBBLE_WIDTH_DP * density).toInt()
 
-                // 인용 영역 클릭 시 원본 메시지로 이동
+                // 인용 영역 클릭 시 동작
                 replyQuoteContainer?.setOnClickListener {
-                    replyClickListener?.onReplyQuoteClick(replyInfo.messageId)
+                    if (replyInfo.quoteReplyId != null) {
+                        // 댓글뷰 내 댓글에 답장한 경우 → 채팅방에 원본이 없으므로 토스트 표시
+                        android.widget.Toast.makeText(
+                            itemView.context,
+                            "원본 메시지로 이동할 수 없습니다",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        // 원문에 답장한 경우 → 채팅방 내 원본 메시지로 스크롤
+                        replyClickListener?.onReplyQuoteClick(replyInfo.messageId)
+                    }
                 }
             } else {
                 replyQuoteContainer?.visibility = View.GONE
@@ -231,8 +246,11 @@ class ChatAdapter(
         }
 
         private fun bindReplyCountChip(message: ChatMessage, replyClickListener: ReplyClickListener?) {
+            val context = itemView.context
+            val showReplyChip = ReplyModeManager.isShowReplyChip(context)
+
             when {
-                // 이 메시지에 댓글이 달린 경우
+                // 이 메시지에 댓글이 달린 경우 (원문 "댓글 N개 더보기" - 항상 표시)
                 message.replyCount > 0 -> {
                     replyCountChip?.visibility = View.VISIBLE
                     replyCountChip?.text = "댓글 ${message.replyCount}개 더보기"
@@ -240,8 +258,8 @@ class ChatAdapter(
                         replyClickListener?.onReplyCountChipClick(message)
                     }
                 }
-                // 이 메시지가 다른 메시지에 대한 답장인 경우
-                message.replyTo != null -> {
+                // 이 메시지가 다른 메시지에 대한 답장인 경우 (설정에 따라 표시/숨김)
+                message.replyTo != null && showReplyChip -> {
                     replyCountChip?.visibility = View.VISIBLE
                     // 스레드 루트의 댓글 수 조회하여 표시
                     val count = replyClickListener?.getThreadReplyCount(message.replyTo.messageId) ?: 0
@@ -255,6 +273,24 @@ class ChatAdapter(
                     replyCountChip?.visibility = View.GONE
                     replyCountChip?.setOnClickListener(null)
                 }
+            }
+        }
+
+        /**
+         * 답장 말풍선 클릭 처리
+         * "댓글 표시" 설정이 꺼진 경우, 답장 말풍선 클릭 시 댓글뷰로 이동
+         */
+        private fun bindBubbleClick(message: ChatMessage, replyClickListener: ReplyClickListener?) {
+            val context = itemView.context
+            val showReplyChip = ReplyModeManager.isShowReplyChip(context)
+
+            // "댓글 표시" 꺼짐 + 답장 메시지인 경우에만 클릭 리스너 설정
+            if (!showReplyChip && message.replyTo != null) {
+                bubbleContainer?.setOnClickListener {
+                    replyClickListener?.onOpenThreadByMessageId(message.replyTo.messageId)
+                }
+            } else {
+                bubbleContainer?.setOnClickListener(null)
             }
         }
 

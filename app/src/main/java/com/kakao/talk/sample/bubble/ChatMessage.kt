@@ -8,9 +8,10 @@ enum class MessageStatus {
  * 답장 대상 메시지 정보
  */
 data class ReplyInfo(
-    val messageId: Long,
+    val messageId: Long,       // 스레드 루트 메시지 ID (채팅방 스크롤 또는 스레드 진입용)
     val senderName: String,
-    val text: String
+    val text: String,
+    val quoteReplyId: Long? = null  // 댓글뷰 내 답장 ID (null이면 원문 인용)
 )
 
 /**
